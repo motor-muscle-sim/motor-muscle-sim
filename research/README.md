@@ -63,6 +63,23 @@ device is visible and never silently falls back to CPU.
 
 ## Model boundary
 
+The fixed-budget behavioral circuit benchmark runs with:
+
+```bash
+python -m motor_muscle.fair_circuit --output results/fair-circuit.json
+```
+
+It integrates an RC neuron, parallel RL motor branches, thermal states and one
+mechanical joint as a shared continuous-time model. Branch partitioning preserves
+aggregate electrical, torque and thermal budgets. It is a mechanism experiment,
+not a trained LLM, transistor simulation or whole-body walking result. Research
+questions, evidence and the analog Transformer coupling plan are tracked in
+[research issue #3](https://github.com/motor-muscle-sim/motor-muscle-sim/issues/3).
+
+Allocation bias now favors cooler motors within each antagonist group. Existing
+policy checkpoints predate this semantic change and need reevaluation/retraining;
+their previous acceptance results do not carry over.
+
 The backend targets concept-level and algorithm-comparison fidelity. It does not
 claim absolute hardware accuracy until motor constants, transmissions, material
 properties, and thermal paths are calibrated from measurements or a local
