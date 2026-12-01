@@ -76,6 +76,8 @@ def motor_parity_report(seed: int = 7, motor_count: int = 2_000) -> dict[str, ob
     dofs = np.arange(8, dtype=np.int32)
     cpu = DenseMotorArray(motor_count, dofs, seed, 0.08)
     cpu.reset(seed + 101, 0.10)
+    cpu.temperature[::2] = 80.0
+    cpu.temperature[1::2] = 60.0
     command = np.linspace(0.05, 0.95, cpu.group_count, dtype=np.float32)
     allocation = np.linspace(-0.3, 0.3, cpu.group_count, dtype=np.float32)
     velocity = np.linspace(-0.5, 0.5, len(dofs), dtype=np.float32)
@@ -98,6 +100,8 @@ def motor_parity_report(seed: int = 7, motor_count: int = 2_000) -> dict[str, ob
     # Recreate the state immediately before the CPU step.
     reference = DenseMotorArray(motor_count, dofs, seed, 0.08)
     reference.reset(seed + 101, 0.10)
+    reference.temperature[::2] = 80.0
+    reference.temperature[1::2] = 60.0
     state = JAXMotorState(
         jnp.asarray(reference.current)[None, :],
         jnp.asarray(reference.temperature)[None, :],
