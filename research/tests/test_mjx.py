@@ -11,10 +11,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_jax_motor_matches_numpy():
+@pytest.mark.parametrize('count', [1000, 1024])
+def test_jax_motor_matches_numpy(count):
     from motor_muscle.accelerator import motor_parity_report
 
-    report = motor_parity_report(motor_count=1_000)
+    report = motor_parity_report(motor_count=count)
     assert report["ok"], report
 
 

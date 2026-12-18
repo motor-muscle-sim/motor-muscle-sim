@@ -73,11 +73,15 @@ def jax_motor_step(
 
     temp_derate = jnp.clip((95.0 - state.temperature) / 20.0, 0.0, 1.0)
     health = (~state.failed).astype(jnp.float32) * temp_derate
+    group_command = jnp.clip(group_command, 0, 1)
+    allocation_bias = jnp.clip(allocation_bias, -1, 1)
+    preference = jnp.clip((75.0 - state.temperature) / 20.0, -1, 1)
     if uniform_layout:
         motors_per_group = motor_count // group_count
         health_grouped = health.reshape(health.shape[0], group_count, motors_per_group)
         raw_grouped = health_grouped * jnp.exp(
             0.35 * allocation_bias[:, :, None]
+            * preference.reshape(health.shape[0], group_count, motors_per_group)
         )
         weight_sum = jnp.sum(raw_grouped, axis=2, keepdims=True)
         normalized_grouped = (
@@ -95,6 +99,7 @@ def jax_motor_step(
         raw_weight = health * jnp.exp(
             0.35
             * jnp.take_along_axis(allocation_bias, parameters.group, axis=1)
+            * preference
         )
         weight_sum = jax.vmap(
             lambda group, weight: jnp.bincount(
@@ -115,6 +120,7 @@ def jax_motor_step(
             * normalized
             * health
         )
+    voltage = jnp.clip(voltage, 0, 12)
     resistance = parameters.resistance0 * (1 + 0.0039 * (state.temperature - 24.0))
     if uniform_layout:
         motors_per_group = motor_count // group_count

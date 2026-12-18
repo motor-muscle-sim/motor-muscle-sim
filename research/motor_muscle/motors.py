@@ -31,10 +31,13 @@ class DenseMotorArray:
         # Motors are stored contiguously by antagonist group. Their independent
         # parameter draws are unchanged, while the layout enables accelerator
         # backends to replace costly scatter reductions with reshape + sum.
-        per_group = int(np.ceil(motor_count / self.group_count))
+        if motor_count < self.group_count:
+            raise ValueError("each antagonist group requires at least one motor")
+        sizes = np.full(self.group_count, motor_count // self.group_count)
+        sizes[:motor_count % self.group_count] += 1
         self.group = np.repeat(
-            np.arange(self.group_count, dtype=np.int32), per_group
-        )[:motor_count]
+            np.arange(self.group_count, dtype=np.int32), sizes
+        )
         self.sign = np.where(self.group % 2 == 0, 1.0, -1.0).astype(np.float32)
         self.group_dof = self.group // 2
         # Equivalent geared torque constant. At 20k density each antagonist group
@@ -93,10 +96,13 @@ class DenseMotorArray:
         allocation_bias = np.clip(np.asarray(allocation_bias, dtype=np.float32), -1, 1)
         temp_derate = np.clip((95.0 - self.temperature) / 20.0, 0.0, 1.0)
         health = (~self.failed).astype(np.float32) * temp_derate
-        raw_weight = health * np.exp(0.35 * allocation_bias[self.group])
+        # Positive bias favors cooler units within a group. A group-constant
+        # multiplier would cancel in the following normalization.
+        thermal_preference = np.clip((75.0 - self.temperature) / 20.0, -1, 1)
+        raw_weight = health * np.exp(0.35 * allocation_bias[self.group] * thermal_preference)
         weight_sum = np.bincount(self.group, weights=raw_weight, minlength=self.group_count)
         normalized = raw_weight * self._counts[self.group] / np.maximum(1e-6, weight_sum[self.group])
-        voltage = 12.0 * group_command[self.group] * normalized * health
+        voltage = np.clip(12.0 * group_command[self.group] * normalized * health, 0, 12)
         resistance = self.resistance0 * (1 + 0.0039 * (self.temperature - 24.0))
         back_emf = 0.08 * joint_velocity[self.group_dof] * self.sign
         target_current = np.clip((voltage - back_emf) / resistance, 0.0, 4.0)
