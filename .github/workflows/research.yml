@@ -1,0 +1,23 @@
+name: Research validation
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  mechanisms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -e 'research[test,mjx]'
+      - run: python -m pytest research/tests
+      - run: python -m motor_muscle.fair_circuit --output results/fair-circuit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fair-circuit-${{ github.sha }}
+          path: results/fair-circuit.json

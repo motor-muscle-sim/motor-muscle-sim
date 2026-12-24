@@ -28,3 +28,34 @@ def test_hot_motors_are_derated():
     motors.step(np.ones(8), np.zeros(8), np.zeros(4), 0.001)
     assert np.all(motors.current[:100] == 0)
 
+
+def test_balanced_groups_and_antagonist_pairs():
+    for count in (2000, 10000, 20000, 2001):
+        m = DenseMotorArray(count, np.arange(16), 7, variation=0)
+        counts = np.bincount(m.group, minlength=32)
+        assert counts.sum() == count
+        assert counts.max() - counts.min() <= 1
+        if count % 2 == 0:
+            assert np.array_equal(counts[::2], counts[1::2])
+
+
+def test_bias_moves_current_to_cooler_units():
+    currents = []
+    for bias in (-1, 1):
+        m = DenseMotorArray(64, np.arange(1), 7, variation=0)
+        m.temperature[::2] = 80
+        m.temperature[1::2] = 60
+        m.step(np.full(2, .2), np.full(2, bias), np.zeros(1), .001)
+        currents.append(m.current.copy())
+    assert np.all(currents[1][::2] < currents[0][::2])
+    assert np.all(currents[1][1::2] > currents[0][1::2])
+
+
+def test_bias_does_not_invent_heterogeneity():
+    currents = []
+    for bias in (-1, 1):
+        m = DenseMotorArray(64, np.arange(1), 7, variation=0)
+        m.step(np.full(2, .2), np.full(2, bias), np.zeros(1), .001)
+        currents.append(m.current.copy())
+    assert np.allclose(*currents)
+
