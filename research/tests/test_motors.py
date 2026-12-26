@@ -59,3 +59,28 @@ def test_bias_does_not_invent_heterogeneity():
         currents.append(m.current.copy())
     assert np.allclose(*currents)
 
+
+
+def test_concentrated_failure_targets_only_left_joints_and_preserves_ratio():
+    names = ["spine", "left_hip", "right_hip", "left_knee", "right_knee"]
+    motors = DenseMotorArray(1_000, np.arange(len(names)), 3, dof_names=names)
+    motors.reset(9, 0.2, concentrated=True)
+    assert np.count_nonzero(motors.failed) == 200
+    assert set(motors.group_dof[motors.failed]) == {1, 3}
+    assert not np.any(motors.failed[np.isin(motors.group_dof, [0, 2, 4])])
+
+
+def test_concentrated_failure_requires_anatomical_names():
+    motors = DenseMotorArray(1_000, np.arange(4), 3)
+    try:
+        motors.reset(9, 0.1, concentrated=True)
+    except ValueError as error:
+        assert "left-side DOF" in str(error)
+    else:
+        raise AssertionError("concentrated failure accepted unnamed joints")
+
+
+def test_excess_failure_does_not_spill_to_right():
+    motors = DenseMotorArray(100, np.arange(2), 3, dof_names=["left_hip", "right_hip"])
+    with np.testing.assert_raises_regex(ValueError, "capacity"):
+        motors.reset(9, 0.9, concentrated=True)
